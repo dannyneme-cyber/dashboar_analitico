@@ -274,6 +274,21 @@ def _delta_pct(part: int, whole: int) -> str:
     return f"{part / whole:.1%}"
 
 
+def _rows_to_csv_bytes(rows: list[dict]) -> bytes:
+    """Serialize already-filtered lead rows as UTF-8-SIG CSV bytes for
+    `st.download_button`.
+
+    Pure presentation-layer serialization over rows `_apply_filters()`
+    already returned -- preserves the original ranking order without adding
+    a DataFrame index column, and includes a UTF-8 BOM so Excel opens
+    Spanish characters cleanly. Returns `b""` when `rows` is empty.
+    """
+
+    if not rows:
+        return b""
+    return pd.DataFrame(rows).to_csv(index=False).encode("utf-8-sig")
+
+
 def _render_sidebar_filters(ctx: SkillContext, data: dict) -> tuple[list, list, str, int]:
     """Render the sidebar filter widgets and return the selected filter state.
 
@@ -363,6 +378,13 @@ def _render_dashboard_panel() -> None:
     st.caption(
         f"Showing {total_leads} of {data['population_size']} total leads "
         "matching the current filters."
+    )
+    st.download_button(
+        label=f"Descargar CSV ({total_leads} leads)",
+        data=_rows_to_csv_bytes(filtered_rows),
+        file_name="leads_priorizados.csv",
+        mime="text/csv",
+        disabled=total_leads == 0,
     )
     st.dataframe(
         filtered_df,

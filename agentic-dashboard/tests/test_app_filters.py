@@ -168,3 +168,39 @@ class TestTierByClusterCounts:
         result = app._tier_by_cluster_counts(rows)
         counts = {(row["Cluster"], row["tier_prioridad"]): row["Leads"] for row in result}
         assert counts == {(2, "Alto"): 2, (2, "Medio"): 1}
+
+
+class TestRowsToCsvBytes:
+    """Unit tests for `_rows_to_csv_bytes`: pure presentation-layer CSV
+    serialization of already-filtered lead rows for the download button.
+    """
+
+    def test_empty_rows_returns_empty_bytes(self):
+        assert app._rows_to_csv_bytes([]) == b""
+
+    def test_serializes_rows_in_original_order_without_index(self):
+        csv_bytes = app._rows_to_csv_bytes(_ROWS[:2])
+        assert csv_bytes.startswith(b"\xef\xbb\xbf")  # UTF-8 BOM for Excel compatibility
+        lines = csv_bytes.decode("utf-8-sig").splitlines()
+        assert lines[0] == (
+            "IDPROSPECTO,Cluster,Probabilidad_Compra,Hobbies_Estandar,"
+            "tier_prioridad,orden_contacto"
+        )
+        assert lines[1] == "1,2,0.95,Lectura,Alto,1"
+        assert lines[2] == "2,2,0.71,Deportes,Alto,2"
+        assert len(lines) == 3
+
+    def test_preserves_spanish_accents_in_utf8_sig(self):
+        rows = [
+            {
+                "IDPROSPECTO": 10,
+                "Cluster": 0,
+                "Probabilidad_Compra": 0.12,
+                "Hobbies_Estandar": "Música",
+                "tier_prioridad": "Bajo",
+                "orden_contacto": 4,
+            }
+        ]
+        decoded = app._rows_to_csv_bytes(rows).decode("utf-8-sig")
+        assert "Música" in decoded
+
